@@ -1,0 +1,25 @@
+{
+  "kind": "collectionType",
+  "collectionName": "book_employees",
+  "info": {
+    "singularName": "book-employee",
+    "pluralName": "book-employees",
+    "displayName": "Book employee",
+    "description": "Someone who is paid a monthly salary: counter staff, helpers, drivers. They need not have an app login."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "name": { "type": "string", "required": true, "maxLength": 80 },
+    "role": { "type": "string", "maxLength": 60 },
+    "phone": { "type": "string", "maxLength": 15 },
+    "monthlySalary": { "type": "decimal", "required": true, "default": 0 },
+    "joinedOn": { "type": "date" },
+    "leftOn": { "type": "date" },
+    "isActive": { "type": "boolean", "default": true },
+    "bankDetails": { "type": "text" },
+    "notes": { "type": "text" },
+    "branch": { "type": "relation", "relation": "manyToOne", "target": "api::branch.branch" },
+    "organization": { "type": "relation", "relation": "manyToOne", "target": "api::organization.organization" }
+  }
+}

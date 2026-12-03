@@ -138,7 +138,9 @@ export function ToolbarExport({ onExport, label = "Download as CSV" }: { onExpor
 
 /** "Showing 12 of 40" under a toolbar. */
 export function ResultsCount({ shown, total, noun = "result" }: { shown: number; total?: number; noun?: string }) {
-  const plural = (count: number) => `${count} ${count === 1 ? noun : `${noun}s`}`;
+  // "entry" becomes "entries", "receipt" becomes "receipts".
+  const many = /[^aeiou]y$/i.test(noun) ? `${noun.slice(0, -1)}ies` : `${noun}s`;
+  const plural = (count: number) => `${count} ${count === 1 ? noun : many}`;
   return <p className="px-1 text-[13px] text-ash">{total !== undefined && total !== shown ? `Showing ${shown} of ${plural(total)}` : plural(shown)}</p>;
 }
 

@@ -147,3 +147,4 @@ export * from "./stock";
 export * from "./sales";
 export * from "./crm";
 export * from "./depth";
+export * from "./books";

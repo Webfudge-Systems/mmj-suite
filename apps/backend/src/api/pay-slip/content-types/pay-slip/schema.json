@@ -1,0 +1,35 @@
+{
+  "kind": "collectionType",
+  "collectionName": "pay_slips",
+  "info": {
+    "singularName": "pay-slip",
+    "pluralName": "pay-slips",
+    "displayName": "Pay slip",
+    "description": "One employee's salary for one month: earnings, deductions such as advances, and the net paid."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "number": { "type": "string", "required": true, "unique": true, "maxLength": 20 },
+    "month": { "type": "string", "required": true, "maxLength": 7 },
+    "employeeName": { "type": "string", "required": true, "maxLength": 80 },
+    "employeeRole": { "type": "string", "maxLength": 60 },
+    "baseSalary": { "type": "decimal", "required": true, "default": 0 },
+    "daysInMonth": { "type": "integer" },
+    "daysPresent": { "type": "decimal" },
+    "earnings": { "type": "json" },
+    "deductions": { "type": "json" },
+    "gross": { "type": "decimal", "required": true, "default": 0 },
+    "totalDeductions": { "type": "decimal", "required": true, "default": 0 },
+    "net": { "type": "decimal", "required": true, "default": 0 },
+    "status": { "type": "enumeration", "enum": ["draft", "paid"], "required": true, "default": "draft" },
+    "paidOn": { "type": "date" },
+    "note": { "type": "text" },
+    "employee": { "type": "relation", "relation": "manyToOne", "target": "api::book-employee.book-employee" },
+    "paidFrom": { "type": "relation", "relation": "manyToOne", "target": "api::book-account.book-account" },
+    "entry": { "type": "relation", "relation": "manyToOne", "target": "api::book-entry.book-entry" },
+    "branch": { "type": "relation", "relation": "manyToOne", "target": "api::branch.branch" },
+    "by": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "organization": { "type": "relation", "relation": "manyToOne", "target": "api::organization.organization" }
+  }
+}

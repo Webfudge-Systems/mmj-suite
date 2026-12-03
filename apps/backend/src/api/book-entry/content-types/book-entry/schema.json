@@ -1,0 +1,36 @@
+{
+  "kind": "collectionType",
+  "collectionName": "book_entries",
+  "info": {
+    "singularName": "book-entry",
+    "pluralName": "book-entries",
+    "displayName": "Book entry",
+    "description": "One transaction in the daily books: money in, money out, or a transfer between accounts. Voided, never deleted."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "number": { "type": "string", "required": true, "unique": true, "maxLength": 20 },
+    "date": { "type": "date", "required": true },
+    "kind": { "type": "enumeration", "enum": ["in", "out", "transfer"], "required": true },
+    "amount": { "type": "decimal", "required": true },
+    "status": { "type": "enumeration", "enum": ["posted", "void"], "required": true, "default": "posted" },
+    "party": { "type": "string", "maxLength": 120 },
+    "note": { "type": "text" },
+    "reference": { "type": "string", "maxLength": 60 },
+    "source": { "type": "enumeration", "enum": ["manual", "pos_day_close", "payslip"], "required": true, "default": "manual" },
+    "sourceKey": { "type": "string", "unique": true, "maxLength": 80 },
+    "meta": { "type": "json" },
+    "voidReason": { "type": "text" },
+    "voidedAt": { "type": "datetime" },
+    "voidedBy": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "attachments": { "type": "media", "multiple": true, "required": false, "allowedTypes": ["images", "files"] },
+    "account": { "type": "relation", "relation": "manyToOne", "target": "api::book-account.book-account" },
+    "toAccount": { "type": "relation", "relation": "manyToOne", "target": "api::book-account.book-account" },
+    "category": { "type": "relation", "relation": "manyToOne", "target": "api::book-category.book-category" },
+    "employee": { "type": "relation", "relation": "manyToOne", "target": "api::book-employee.book-employee" },
+    "by": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "branch": { "type": "relation", "relation": "manyToOne", "target": "api::branch.branch" },
+    "organization": { "type": "relation", "relation": "manyToOne", "target": "api::organization.organization" }
+  }
+}

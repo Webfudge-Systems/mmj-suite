@@ -477,6 +477,198 @@ export interface ApiAuditLogAuditLog extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiBookAccountBookAccount extends Struct.CollectionTypeSchema {
+  collectionName: "book_accounts";
+  info: {
+    description: "A bank account or a branch's cash drawer in the daily books.";
+    displayName: "Book account";
+    pluralName: "book-accounts";
+    singularName: "book-account";
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    accountLast4: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 4;
+      }>;
+    bankName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    branch: Schema.Attribute.Relation<"manyToOne", "api::branch.branch">;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
+    feedFrom: Schema.Attribute.Date;
+    isActive: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    kind: Schema.Attribute.Enumeration<["cash", "bank"]> & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<"oneToMany", "api::book-account.book-account"> &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    notes: Schema.Attribute.Text;
+    openingBalance: Schema.Attribute.Decimal &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<0>;
+    openingDate: Schema.Attribute.Date & Schema.Attribute.Required;
+    organization: Schema.Attribute.Relation<"manyToOne", "api::organization.organization">;
+    publishedAt: Schema.Attribute.DateTime;
+    sortOrder: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    statements: Schema.Attribute.JSON;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
+  };
+}
+
+export interface ApiBookCategoryBookCategory extends Struct.CollectionTypeSchema {
+  collectionName: "book_categories";
+  info: {
+    description: "What a transaction in the daily books was for: rent, salaries, tea, repairs.";
+    displayName: "Book category";
+    pluralName: "book-categories";
+    singularName: "book-category";
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
+    isActive: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    isSystem: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    kind: Schema.Attribute.Enumeration<["in", "out", "both"]> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<"out">;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<"oneToMany", "api::book-category.book-category"> &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    organization: Schema.Attribute.Relation<"manyToOne", "api::organization.organization">;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
+  };
+}
+
+export interface ApiBookEmployeeBookEmployee extends Struct.CollectionTypeSchema {
+  collectionName: "book_employees";
+  info: {
+    description: "Someone who is paid a monthly salary: counter staff, helpers, drivers. They need not have an app login.";
+    displayName: "Book employee";
+    pluralName: "book-employees";
+    singularName: "book-employee";
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    bankDetails: Schema.Attribute.Text;
+    branch: Schema.Attribute.Relation<"manyToOne", "api::branch.branch">;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
+    isActive: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    joinedOn: Schema.Attribute.Date;
+    leftOn: Schema.Attribute.Date;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<"oneToMany", "api::book-employee.book-employee"> &
+      Schema.Attribute.Private;
+    monthlySalary: Schema.Attribute.Decimal &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<0>;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    notes: Schema.Attribute.Text;
+    organization: Schema.Attribute.Relation<"manyToOne", "api::organization.organization">;
+    phone: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 15;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    role: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
+  };
+}
+
+export interface ApiBookEntryBookEntry extends Struct.CollectionTypeSchema {
+  collectionName: "book_entries";
+  info: {
+    description: "One transaction in the daily books: money in, money out, or a transfer between accounts. Voided, never deleted.";
+    displayName: "Book entry";
+    pluralName: "book-entries";
+    singularName: "book-entry";
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    account: Schema.Attribute.Relation<"manyToOne", "api::book-account.book-account">;
+    amount: Schema.Attribute.Decimal & Schema.Attribute.Required;
+    attachments: Schema.Attribute.Media<"images" | "files", true>;
+    branch: Schema.Attribute.Relation<"manyToOne", "api::branch.branch">;
+    by: Schema.Attribute.Relation<"manyToOne", "plugin::users-permissions.user">;
+    category: Schema.Attribute.Relation<"manyToOne", "api::book-category.book-category">;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
+    date: Schema.Attribute.Date & Schema.Attribute.Required;
+    employee: Schema.Attribute.Relation<"manyToOne", "api::book-employee.book-employee">;
+    kind: Schema.Attribute.Enumeration<["in", "out", "transfer"]> & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<"oneToMany", "api::book-entry.book-entry"> &
+      Schema.Attribute.Private;
+    meta: Schema.Attribute.JSON;
+    note: Schema.Attribute.Text;
+    number: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    organization: Schema.Attribute.Relation<"manyToOne", "api::organization.organization">;
+    party: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    reference: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    source: Schema.Attribute.Enumeration<["manual", "pos_day_close", "payslip"]> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<"manual">;
+    sourceKey: Schema.Attribute.String &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    status: Schema.Attribute.Enumeration<["posted", "void"]> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<"posted">;
+    toAccount: Schema.Attribute.Relation<"manyToOne", "api::book-account.book-account">;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
+    voidedAt: Schema.Attribute.DateTime;
+    voidedBy: Schema.Attribute.Relation<"manyToOne", "plugin::users-permissions.user">;
+    voidReason: Schema.Attribute.Text;
+  };
+}
+
 export interface ApiBookingBooking extends Struct.CollectionTypeSchema {
   collectionName: "bookings";
   info: {
@@ -1384,6 +1576,72 @@ export interface ApiOrganizationOrganization extends Struct.CollectionTypeSchema
     publishedAt: Schema.Attribute.DateTime;
     settings: Schema.Attribute.JSON;
     slug: Schema.Attribute.UID<"name"> & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
+  };
+}
+
+export interface ApiPaySlipPaySlip extends Struct.CollectionTypeSchema {
+  collectionName: "pay_slips";
+  info: {
+    description: "One employee's salary for one month: earnings, deductions such as advances, and the net paid.";
+    displayName: "Pay slip";
+    pluralName: "pay-slips";
+    singularName: "pay-slip";
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    baseSalary: Schema.Attribute.Decimal &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<0>;
+    branch: Schema.Attribute.Relation<"manyToOne", "api::branch.branch">;
+    by: Schema.Attribute.Relation<"manyToOne", "plugin::users-permissions.user">;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
+    daysInMonth: Schema.Attribute.Integer;
+    daysPresent: Schema.Attribute.Decimal;
+    deductions: Schema.Attribute.JSON;
+    earnings: Schema.Attribute.JSON;
+    employee: Schema.Attribute.Relation<"manyToOne", "api::book-employee.book-employee">;
+    employeeName: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    employeeRole: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    entry: Schema.Attribute.Relation<"manyToOne", "api::book-entry.book-entry">;
+    gross: Schema.Attribute.Decimal & Schema.Attribute.Required & Schema.Attribute.DefaultTo<0>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<"oneToMany", "api::pay-slip.pay-slip"> &
+      Schema.Attribute.Private;
+    month: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 7;
+      }>;
+    net: Schema.Attribute.Decimal & Schema.Attribute.Required & Schema.Attribute.DefaultTo<0>;
+    note: Schema.Attribute.Text;
+    number: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    organization: Schema.Attribute.Relation<"manyToOne", "api::organization.organization">;
+    paidFrom: Schema.Attribute.Relation<"manyToOne", "api::book-account.book-account">;
+    paidOn: Schema.Attribute.Date;
+    publishedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<["draft", "paid"]> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<"draft">;
+    totalDeductions: Schema.Attribute.Decimal &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<0>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
   };
@@ -2602,6 +2860,10 @@ declare module "@strapi/strapi" {
       "admin::user": AdminUser;
       "api::approval.approval": ApiApprovalApproval;
       "api::audit-log.audit-log": ApiAuditLogAuditLog;
+      "api::book-account.book-account": ApiBookAccountBookAccount;
+      "api::book-category.book-category": ApiBookCategoryBookCategory;
+      "api::book-employee.book-employee": ApiBookEmployeeBookEmployee;
+      "api::book-entry.book-entry": ApiBookEntryBookEntry;
       "api::booking.booking": ApiBookingBooking;
       "api::branch.branch": ApiBranchBranch;
       "api::category.category": ApiCategoryCategory;
@@ -2622,6 +2884,7 @@ declare module "@strapi/strapi" {
       "api::loyalty-entry.loyalty-entry": ApiLoyaltyEntryLoyaltyEntry;
       "api::old-gold.old-gold": ApiOldGoldOldGold;
       "api::organization.organization": ApiOrganizationOrganization;
+      "api::pay-slip.pay-slip": ApiPaySlipPaySlip;
       "api::product.product": ApiProductProduct;
       "api::rate-card.rate-card": ApiRateCardRateCard;
       "api::review.review": ApiReviewReview;

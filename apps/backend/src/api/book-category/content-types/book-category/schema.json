@@ -1,0 +1,19 @@
+{
+  "kind": "collectionType",
+  "collectionName": "book_categories",
+  "info": {
+    "singularName": "book-category",
+    "pluralName": "book-categories",
+    "displayName": "Book category",
+    "description": "What a transaction in the daily books was for: rent, salaries, tea, repairs."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "name": { "type": "string", "required": true, "maxLength": 60 },
+    "kind": { "type": "enumeration", "enum": ["in", "out", "both"], "required": true, "default": "out" },
+    "isSystem": { "type": "boolean", "default": false },
+    "isActive": { "type": "boolean", "default": true },
+    "organization": { "type": "relation", "relation": "manyToOne", "target": "api::organization.organization" }
+  }
+}

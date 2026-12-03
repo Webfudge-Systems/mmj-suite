@@ -57,6 +57,17 @@
       "port": 3004
     },
     {
+      "name": "books",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "@mmj/books"
+      ],
+      "port": 3005
+    },
+    {
       "name": "landing-3010",
       "runtimeExecutable": "npm",
       "runtimeArgs": [

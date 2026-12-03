@@ -1,4 +1,5 @@
 import type { Core } from "@strapi/strapi";
+import { booksRoutes } from "./api/books/routes/books";
 import { crmRoutes } from "./api/crm/routes/crm";
 import { depthRoutes } from "./api/depth/routes/depth";
 import { floorRoutes } from "./api/floor/routes/floor";
@@ -46,6 +47,7 @@ const staffActions = [
   ...floorRoutes.map((route) => `api::floor.${route.handler}`),
   ...crmRoutes.map((route) => `api::crm.${route.handler}`),
   ...depthRoutes.map((route) => `api::depth.${route.handler}`),
+  ...booksRoutes.map((route) => `api::books.${route.handler}`),
 ];
 
 async function grant(strapi: Core.Strapi, roleType: string, actions: string[]) {

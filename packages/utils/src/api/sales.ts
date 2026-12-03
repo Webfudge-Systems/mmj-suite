@@ -267,6 +267,8 @@ export type DaySummary = {
   date: string;
   branch: BranchRef;
   openingCash: number;
+  /** Cash the daily books paid out of or took into the drawer today. */
+  booksCash?: number;
   in: Partial<Record<PaymentMode, number>>;
   out: Partial<Record<PaymentMode, number>>;
   expectedCash: number;

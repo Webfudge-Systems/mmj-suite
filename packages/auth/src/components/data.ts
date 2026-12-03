@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { ApiError, apiRequest } from "@webfudge/utils/api";
 
-type Method = "GET" | "POST" | "PUT";
+type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 /** Calls the backend as the signed-in staff member, renewing the session once if it has expired. */
 export function useApi() {
@@ -16,6 +16,7 @@ export function useApi() {
       get: <T,>(path: string) => send<T>("GET", path),
       post: <T,>(path: string, body: unknown) => send<T>("POST", path, body ?? {}),
       put: <T,>(path: string, body: unknown) => send<T>("PUT", path, body),
+      delete: <T,>(path: string) => send<T>("DELETE", path),
     };
   }, [withToken, apiUrl]);
 }

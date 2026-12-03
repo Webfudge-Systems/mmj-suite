@@ -2,6 +2,7 @@ import { errors } from "@strapi/utils";
 import { PricingError, roundBill, toPaise, toRupees, valueOldMetal } from "../../../utils/pricing";
 import { branchIdsFor, requireBranch } from "../../../utils/staff";
 import { staffOf } from "../../stock/lib/common";
+import { booksCashOfDay, feedFromDayClose } from "../../books/lib/ledger";
 import { latestRateCard } from "../lib/bill";
 import {
   BOOKING,
@@ -518,6 +519,8 @@ export default ({ strapi }: { strapi: any }) => ({
         organization: staff.organization.documentId,
       },
     });
+    // The daily books follow the drawer: one entry brings the branch's cash account to this count.
+    await feedFromDayClose(strapi, staff, branch, date, { countedCash: counted, expectedCash: summary.expectedCash, openingCash: summary.openingCash, difference });
     ctx.status = 201;
     ctx.body = { data: await summarise(strapi, staff, branch, date) };
   },
@@ -560,12 +563,15 @@ async function summarise(strapi: any, staff: any, branch: any, date: string) {
   for (const booking of advanceRefunds) for (const entry of booking.usage ?? []) if (entry.refund && inWindow(entry.at)) add(outflow, entry.refund);
 
   const openingCash = previous ? Number(previous.countedCash) : 0;
-  const expectedCash = toRupees(toPaise(openingCash) + toPaise(inflow.cash ?? 0) - toPaise(outflow.cash ?? 0));
+  // Cash the daily books paid out of (or took into) this drawer, such as tea or an advance to staff.
+  const booksCash = await booksCashOfDay(strapi, staff.organization.id, branch.id, date);
+  const expectedCash = toRupees(toPaise(openingCash) + toPaise(inflow.cash ?? 0) - toPaise(outflow.cash ?? 0) + toPaise(booksCash));
 
   return {
     date,
     branch: branchRef(branch),
     openingCash,
+    booksCash,
     in: inflow,
     out: outflow,
     expectedCash,

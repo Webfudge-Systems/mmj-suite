@@ -1,0 +1,27 @@
+{
+  "kind": "collectionType",
+  "collectionName": "book_accounts",
+  "info": {
+    "singularName": "book-account",
+    "pluralName": "book-accounts",
+    "displayName": "Book account",
+    "description": "A bank account or a branch's cash drawer in the daily books."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "name": { "type": "string", "required": true, "maxLength": 80 },
+    "kind": { "type": "enumeration", "enum": ["cash", "bank"], "required": true },
+    "bankName": { "type": "string", "maxLength": 80 },
+    "accountLast4": { "type": "string", "maxLength": 4 },
+    "openingBalance": { "type": "decimal", "required": true, "default": 0 },
+    "openingDate": { "type": "date", "required": true },
+    "feedFrom": { "type": "date" },
+    "isActive": { "type": "boolean", "default": true },
+    "sortOrder": { "type": "integer", "default": 0 },
+    "notes": { "type": "text" },
+    "statements": { "type": "json" },
+    "branch": { "type": "relation", "relation": "manyToOne", "target": "api::branch.branch" },
+    "organization": { "type": "relation", "relation": "manyToOne", "target": "api::organization.organization" }
+  }
+}
