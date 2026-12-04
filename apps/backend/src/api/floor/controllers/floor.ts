@@ -45,6 +45,7 @@ function piece(item: any, card: Card | null, hallmark: number) {
     heldBy: item.heldBy ? { id: item.heldBy.id, name: person(item.heldBy) } : null,
     heldSince: item.heldSince ?? null,
     pricing: card ? priceOf(item, card, hallmark) : null,
+    making: item.making ? { type: item.making.type, value: Number(item.making.value) } : null,
     photos: (item.photos ?? []).map(serializeImage),
   };
 }
@@ -67,16 +68,8 @@ async function loadPiece(strapi: any, staff: Staff, body: any) {
   return item;
 }
 
-export default ({ strapi }: { strapi: any }) => ({
-  /**
-   * Designs with pieces on the floor, for the tablet's browse screen. Filters
-   * on today's prices and weights, so they are worked out here per piece.
-   */
-  async designs(ctx: any) {
-    const staff = staffOf(ctx);
-    const branch = await requireBranch(strapi, staff, ctx.query.branchId);
-    const card = await latestRateCard(strapi, staff.organization.id);
-    const hallmark = rules(staff).hallmarkCharge;
+/** The filters the browse screens share: what is on the floor, and which of it matches. */
+function floorFilters(ctx: any, staff: Staff, branch: { id: number }) {
     const q = typeof ctx.query.q === "string" ? ctx.query.q.trim() : "";
     const number = (value: unknown) => (value === undefined || value === "" ? null : Number(value));
     const [minWeight, maxWeight, minPrice, maxPrice] = [ctx.query.minWeight, ctx.query.maxWeight, ctx.query.minPrice, ctx.query.maxPrice].map(number);
@@ -91,6 +84,20 @@ export default ({ strapi }: { strapi: any }) => ({
     if (q) {
       where.$or = [{ design: { name: { $containsi: q } } }, { design: { code: { $containsi: q } } }, { tagNumber: { $containsi: normaliseCode(q) } }];
     }
+  return { where, minWeight, maxWeight, minPrice, maxPrice };
+}
+
+export default ({ strapi }: { strapi: any }) => ({
+  /**
+   * Designs with pieces on the floor, for the tablet's browse screen. Filters
+   * on today's prices and weights, so they are worked out here per piece.
+   */
+  async designs(ctx: any) {
+    const staff = staffOf(ctx);
+    const branch = await requireBranch(strapi, staff, ctx.query.branchId);
+    const card = await latestRateCard(strapi, staff.organization.id);
+    const hallmark = rules(staff).hallmarkCharge;
+    const { where, minWeight, maxWeight, minPrice, maxPrice } = floorFilters(ctx, staff, branch);
 
     const items = await strapi.db.query(ITEM).findMany({
       where,
@@ -158,6 +165,94 @@ export default ({ strapi }: { strapi: any }) => ({
         }),
       meta: {
         pagination: { page, pageSize, total: ordered.length, pageCount: Math.max(1, Math.ceil(ordered.length / pageSize)) },
+        rateCard: card ? { id: card.id, effectiveFrom: card.effectiveFrom } : null,
+      },
+    };
+  },
+
+
+  /** Individual pieces on the floor, for the showroom's main feed. Same filters as designs. */
+  async pieces(ctx: any) {
+    const staff = staffOf(ctx);
+    const branch = await requireBranch(strapi, staff, ctx.query.branchId);
+    const card = await latestRateCard(strapi, staff.organization.id);
+    const hallmark = rules(staff).hallmarkCharge;
+    const { where, minWeight, maxWeight, minPrice, maxPrice } = floorFilters(ctx, staff, branch);
+    if (Number(ctx.query.designId)) where.design = { ...(where.design ?? {}), id: Number(ctx.query.designId) };
+
+    const items = await strapi.db.query(ITEM).findMany({
+      where,
+      populate: { making: true, photos: true, design: { populate: { images: true, category: true } }, branch: { select: ["id"] } },
+    });
+
+    const rows = [];
+    for (const item of items) {
+      if (!item.design) continue;
+      const weight = Number(item.grossWeight);
+      if (minWeight !== null && weight < minWeight) continue;
+      if (maxWeight !== null && weight > maxWeight) continue;
+      const pricing = card ? priceOf(item, card, hallmark) : null;
+      const price = pricing?.price ?? null;
+      if ((minPrice !== null || maxPrice !== null) && price === null) continue;
+      if (minPrice !== null && price! < minPrice) continue;
+      if (maxPrice !== null && price! > maxPrice) continue;
+      const photo = item.photos?.[0] ?? item.design.images?.[0] ?? null;
+      rows.push({
+        id: item.id,
+        tagNumber: item.tagNumber,
+        name: item.design.name,
+        design: { id: item.design.id, code: item.design.code },
+        category: item.design.category ? { id: item.design.category.id, name: item.design.category.name } : null,
+        metal: item.metal,
+        purity: item.purity,
+        grossWeight: weight,
+        netWeight: Number(item.netWeight),
+        price,
+        pricing: pricing ? { price: pricing.price, taxableValue: pricing.taxableValue, gst: pricing.gst } : null,
+        status: item.status,
+        here: item.branch?.id === branch.id,
+        image: photo ? serializeImage(photo) : null,
+        receivedAt: item.receivedAt ?? "",
+      });
+    }
+
+    const sort = ctx.query.sort;
+    rows.sort((a, b) =>
+      sort === "price_asc" ? (a.price ?? Infinity) - (b.price ?? Infinity) : sort === "price_desc" ? (b.price ?? 0) - (a.price ?? 0) : b.receivedAt.localeCompare(a.receivedAt) || b.id - a.id,
+    );
+    const page = Math.max(Number(ctx.query.page) || 1, 1);
+    const pageSize = Math.min(Math.max(Number(ctx.query.pageSize) || 24, 1), 60);
+    ctx.body = {
+      data: rows.slice((page - 1) * pageSize, page * pageSize).map(({ receivedAt: _received, ...row }) => row),
+      meta: { pagination: { page, pageSize, total: rows.length, pageCount: Math.max(1, Math.ceil(rows.length / pageSize)) }, rateCard: card ? { id: card.id, effectiveFrom: card.effectiveFrom } : null },
+    };
+  },
+
+  /** One piece in full: photos, price breakdown and where it sits. */
+  async piece(ctx: any) {
+    const staff = staffOf(ctx);
+    const card = await latestRateCard(strapi, staff.organization.id);
+    const item = await strapi.db.query(ITEM).findOne({
+      where: { id: Number(ctx.params.id), organization: { id: staff.organization.id } },
+      populate: { ...PIECE_POPULATE, branch: { select: ["id", "name", "code"] }, design: { populate: DESIGN_POPULATE } },
+    });
+    if (!item) throw new errors.NotFoundError("Piece not found.");
+    await requireBranch(strapi, staff, item.branch.id);
+    const design = item.design ? serializeDesign(item.design) : null;
+    const siblings = item.design
+      ? await strapi.db.query(ITEM).findMany({
+          where: { design: { id: item.design.id }, id: { $ne: item.id }, status: { $in: ON_FLOOR }, branch: { id: item.branch.id } },
+          populate: { making: true, photos: true },
+          limit: 12,
+        })
+      : [];
+    const hallmark = rules(staff).hallmarkCharge;
+    ctx.body = {
+      data: {
+        ...piece(item, card, hallmark),
+        branch: { id: item.branch.id, name: item.branch.name },
+        design,
+        others: siblings.map((other: any) => ({ id: other.id, tagNumber: other.tagNumber, grossWeight: Number(other.grossWeight), price: card ? priceOf(other, card, hallmark)?.price ?? null : null, image: other.photos?.[0] ? serializeImage(other.photos[0]) : null })),
         rateCard: card ? { id: card.id, effectiveFrom: card.effectiveFrom } : null,
       },
     };

@@ -27,6 +27,7 @@ export const booksRoutes = [
 
   route("GET", "/books/employees", "employees.list"),
   route("POST", "/books/employees", "employees.save"),
+  route("GET", "/books/employees/staff", "employees.staffOptions"),
   route("GET", "/books/employees/:id", "employees.get"),
   route("PUT", "/books/employees/:id", "employees.save"),
   route("POST", "/books/employees/:id/advance", "employees.advance"),

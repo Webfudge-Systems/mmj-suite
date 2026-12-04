@@ -13,6 +13,7 @@ export const salesRoutes = [
 
   route("GET", "/sales/estimates", "estimates.list"),
   route("POST", "/sales/estimates", "estimates.create"),
+  route("GET", "/sales/estimates/discount-limit", "estimates.discountLimit"),
   route("GET", "/sales/estimates/:id", "estimates.get"),
   route("POST", "/sales/estimates/:id/cancel", "estimates.cancel"),
 

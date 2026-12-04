@@ -19,6 +19,14 @@ function weakPassword(password: string) {
   return null;
 }
 
+/** Rupees a person may take off one bill, or null for the shop default. */
+function discountCap(value: unknown): number | null {
+  if (value === null || value === "" || value === undefined) return null;
+  const amount = Math.round(Number(value));
+  if (!Number.isFinite(amount) || amount < 0 || amount > 10000000) throw new errors.ValidationError("Enter the discount limit in rupees, or leave it empty.");
+  return amount;
+}
+
 /** One person on the team list. */
 function teamRow(person: any) {
   const email = person.email && !String(person.email).endsWith(NO_EMAIL) ? person.email : null;
@@ -32,6 +40,7 @@ function teamRow(person: any) {
     staffRole: person.staffRole,
     blocked: !!person.blocked,
     hasPin: !!person.pinHash,
+    maxBillDiscount: person.maxBillDiscount ?? null,
     createdAt: person.createdAt ?? null,
     branches: (person.branches ?? []).map(branchRef),
   };
@@ -220,6 +229,7 @@ export default ({ strapi }: { strapi: any }) => {
       fullName,
       phone: text(body.phone, 20),
       staffRole,
+      ...(body.maxBillDiscount !== undefined ? { maxBillDiscount: discountCap(body.maxBillDiscount) } : {}),
       organization: staff.organization.id,
       branches: branchIds,
     });
@@ -271,6 +281,10 @@ export default ({ strapi }: { strapi: any }) => {
       data.branches = await allowedBranches(strapi, staff, role, body.branchIds ?? (target.branches ?? []).map((branch: any) => branch.id));
     }
     if (blocking) data.blocked = !!body.blocked;
+    if (body.maxBillDiscount !== undefined) {
+      if (self && !isOwner) throw new errors.ForbiddenError("You can't change your own discount limit.");
+      data.maxBillDiscount = discountCap(body.maxBillDiscount);
+    }
 
     // Never leave the shop without an owner who can sign in.
     if (target.staffRole === "owner" && ((roleChanging && role !== "owner") || (blocking && body.blocked))) {

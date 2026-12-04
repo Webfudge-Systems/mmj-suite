@@ -10,6 +10,8 @@ export const floorRoutes = [
   route("GET", "/floor/devices", "devices.list"),
   route("POST", "/floor/devices", "devices.create"),
   route("POST", "/floor/devices/:id/revoke", "devices.revoke"),
+  route("GET", "/floor/pieces", "floor.pieces"),
+  route("GET", "/floor/pieces/:id", "floor.piece"),
   route("GET", "/floor/designs", "floor.designs"),
   route("GET", "/floor/designs/:id", "floor.design"),
   route("POST", "/floor/pick", "floor.pick"),

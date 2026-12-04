@@ -129,7 +129,10 @@ export default function EmployeesPage() {
                         {initialsOf(employee.name)}
                       </span>
                       <Link href={`/employees/${employee.id}`} className="grid leading-tight" onClick={(event) => event.stopPropagation()}>
-                        <span className="font-semibold text-ink hover:underline">{employee.name}</span>
+                        <span className="font-semibold text-ink hover:underline">
+                          {employee.name}
+                          {employee.staff && <Badge tone="navy" className="ml-2">Has login</Badge>}
+                        </span>
                         <span className="text-[12px] text-ash">{[employee.role, employee.phone].filter(Boolean).join(" · ") || "—"}</span>
                       </Link>
                     </span>

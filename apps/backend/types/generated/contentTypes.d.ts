@@ -600,6 +600,7 @@ export interface ApiBookEmployeeBookEmployee extends Struct.CollectionTypeSchema
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 60;
       }>;
+    staff: Schema.Attribute.Relation<"manyToOne", "plugin::users-permissions.user">;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
   };
@@ -1100,6 +1101,14 @@ export interface ApiEstimateEstimate extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<"oneToOne", "admin::user"> & Schema.Attribute.Private;
     customer: Schema.Attribute.Relation<"manyToOne", "api::customer.customer">;
+    discount: Schema.Attribute.Decimal &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
     invoice: Schema.Attribute.Relation<"manyToOne", "api::invoice.invoice">;
     lines: Schema.Attribute.JSON & Schema.Attribute.Required;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
@@ -2809,6 +2818,13 @@ export interface PluginUsersPermissionsUser extends Struct.CollectionTypeSchema 
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<"oneToMany", "plugin::users-permissions.user"> &
       Schema.Attribute.Private;
+    maxBillDiscount: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
     organization: Schema.Attribute.Relation<"manyToOne", "api::organization.organization">;
     password: Schema.Attribute.Password &
       Schema.Attribute.Private &

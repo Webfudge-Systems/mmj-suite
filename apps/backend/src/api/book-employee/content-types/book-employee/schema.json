@@ -19,6 +19,7 @@
     "isActive": { "type": "boolean", "default": true },
     "bankDetails": { "type": "text" },
     "notes": { "type": "text" },
+    "staff": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
     "branch": { "type": "relation", "relation": "manyToOne", "target": "api::branch.branch" },
     "organization": { "type": "relation", "relation": "manyToOne", "target": "api::organization.organization" }
   }

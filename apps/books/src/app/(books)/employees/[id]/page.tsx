@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarClock, FilePlus2, HandCoins, Pencil, Phone, ReceiptText, Store, UserRound, Wallet } from "lucide-react";
 import { useAuth } from "@webfudge/auth/components";
+import { STAFF_ROLES, type StaffRole } from "@webfudge/config";
 import { Alert, Badge, Button, Card, CardBody, CardHeader, CopyText, DetailHero, EmptyState, Field, HeroFact, InfoGrid, InfoRow, Input, KpiCard, Modal, PageHeader, Spinner, StatusPill, Table, Tabs, Td, Th, Tr } from "@webfudge/ui";
 import type { EmployeeDetail, Payslip } from "@webfudge/utils/api";
 import { formatDate, formatINR } from "@webfudge/utils/formatters";
@@ -79,7 +80,12 @@ export default function EmployeePage({ params }: { params: Promise<{ id: string 
       <DetailHero
         icon={UserRound}
         title={employee.name}
-        badges={<StatusPill tone={employee.isActive ? "ok" : "neutral"}>{employee.isActive ? "Working" : "Left"}</StatusPill>}
+        badges={
+          <>
+            <StatusPill tone={employee.isActive ? "ok" : "neutral"}>{employee.isActive ? "Working" : "Left"}</StatusPill>
+            {employee.staff && <StatusPill tone="navy">Has an app login</StatusPill>}
+          </>
+        }
         meta={
           <>
             {employee.role && <HeroFact icon={UserRound}>{employee.role}</HeroFact>}
@@ -200,6 +206,7 @@ export default function EmployeePage({ params }: { params: Promise<{ id: string 
           <CardBody className="grid gap-4">
             <InfoGrid>
               <InfoRow label="Name">{employee.name}</InfoRow>
+              <InfoRow label="App login">{employee.staff ? `${employee.staff.username}, ${STAFF_ROLES[employee.staff.staffRole as StaffRole]?.label ?? employee.staff.staffRole}${employee.staff.blocked ? " (blocked)" : ""}` : "None, paid only"}</InfoRow>
               <InfoRow label="Role">{employee.role}</InfoRow>
               <InfoRow label="Mobile">{employee.phone}</InfoRow>
               <InfoRow label="Branch">{employee.branch?.name}</InfoRow>

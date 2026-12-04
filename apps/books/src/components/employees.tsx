@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@webfudge/auth/components";
 import { Alert, Button, Field, Input, MissingHints, Modal, Select, Textarea } from "@webfudge/ui";
-import type { BookAccount, BookEntry, Branch, Employee } from "@webfudge/utils/api";
+import { STAFF_ROLES, type StaffRole } from "@webfudge/config";
+import type { BookAccount, BookEntry, Branch, Employee, StaffOption } from "@webfudge/utils/api";
 import { formatINR } from "@webfudge/utils/formatters";
 import { errorMessage, useApi, useResource } from "@/lib/api";
 import { todayIso } from "./books";
@@ -29,6 +30,8 @@ function EmployeeForm({ employee, onSaved, onCancel }: { employee?: Employee; on
   const api = useApi();
   const { staff } = useAuth();
   const branches = useResource<{ data: Branch[] }>("/staff/branches");
+  const options = useResource<{ data: StaffOption[] }>("/books/employees/staff");
+  const [staffId, setStaffId] = useState(employee?.staff ? String(employee.staff.id) : "");
   const [name, setName] = useState(employee?.name ?? "");
   const [role, setRole] = useState(employee?.role ?? "");
   const [phone, setPhone] = useState(employee?.phone ?? "");
@@ -42,6 +45,18 @@ function EmployeeForm({ employee, onSaved, onCancel }: { employee?: Employee; on
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const places = branches.data?.data ?? staff?.branches ?? [];
+  const linkable = (options.data?.data ?? []).filter((option) => !option.linkedTo || option.linkedTo.id === employee?.id);
+  const linked = linkable.find((option) => String(option.id) === staffId) ?? null;
+
+  // Choosing a login takes the name and mobile from the Team record.
+  function choose(value: string) {
+    setStaffId(value);
+    const option = linkable.find((entry) => String(entry.id) === value);
+    if (!option) return;
+    setName(option.name);
+    setPhone(option.phone ?? "");
+    if (!role.trim()) setRole(STAFF_ROLES[option.staffRole as StaffRole]?.label ?? "");
+  }
   const missing = [!name.trim() && "Enter the employee's name.", salary.trim() === "" && "Enter the monthly salary."];
 
   async function submit(event: FormEvent) {
@@ -49,7 +64,7 @@ function EmployeeForm({ employee, onSaved, onCancel }: { employee?: Employee; on
     if (missing.some(Boolean)) return;
     setBusy(true);
     setError(null);
-    const body = { name, role, phone, monthlySalary: Number(salary), branchId: branchId ? Number(branchId) : undefined, joinedOn: joinedOn || null, leftOn: leftOn || null, bankDetails, notes, isActive: active };
+    const body = { staffId: staffId ? Number(staffId) : null, name, role, phone, monthlySalary: Number(salary), branchId: branchId ? Number(branchId) : undefined, joinedOn: joinedOn || null, leftOn: leftOn || null, bankDetails, notes, isActive: active };
     try {
       const { data } = employee ? await api.put<{ data: Employee }>(`/books/employees/${employee.id}`, body) : await api.post<{ data: Employee }>("/books/employees", body);
       onSaved(data);
@@ -62,8 +77,18 @@ function EmployeeForm({ employee, onSaved, onCancel }: { employee?: Employee; on
   return (
     <form onSubmit={submit} className="grid gap-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" htmlFor="emp-name">
-          <Input id="emp-name" value={name} onChange={(event) => setName(event.target.value)} autoFocus />
+        <Field label="App login" htmlFor="emp-login" className="sm:col-span-2" hint="Optional. If this person also signs in to the apps, link their account: the name and mobile then come from the Team page.">
+          <Select id="emp-login" value={staffId} onChange={(event) => choose(event.target.value)}>
+            <option value="">No login, paid only</option>
+            {linkable.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name} · {STAFF_ROLES[option.staffRole as StaffRole]?.label ?? option.staffRole}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Name" htmlFor="emp-name" hint={linked ? "From the Team page. Change it there." : undefined}>
+          <Input id="emp-name" value={name} disabled={!!linked} onChange={(event) => setName(event.target.value)} autoFocus={!linkable.length} />
         </Field>
         <Field label="Role" htmlFor="emp-role" hint="Like counter staff, helper, driver.">
           <Input id="emp-role" value={role} onChange={(event) => setRole(event.target.value)} />
@@ -71,8 +96,8 @@ function EmployeeForm({ employee, onSaved, onCancel }: { employee?: Employee; on
         <Field label="Monthly salary (₹)" htmlFor="emp-salary">
           <Input id="emp-salary" inputMode="decimal" value={salary} onChange={(event) => setSalary(event.target.value.replace(/[^\d.]/g, ""))} className="tabular-nums" />
         </Field>
-        <Field label="Mobile" htmlFor="emp-phone" hint="Optional.">
-          <Input id="emp-phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+        <Field label="Mobile" htmlFor="emp-phone" hint={linked && linked.phone ? "From the Team page." : "Optional."}>
+          <Input id="emp-phone" inputMode="tel" value={linked?.phone || phone} disabled={!!linked?.phone} onChange={(event) => setPhone(event.target.value)} />
         </Field>
         <Field label="Branch" htmlFor="emp-branch" hint="Optional.">
           <Select id="emp-branch" value={branchId} onChange={(event) => setBranchId(event.target.value)}>

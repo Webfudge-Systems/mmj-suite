@@ -1,6 +1,6 @@
 import { errors } from "@strapi/utils";
 import { normaliseCode } from "../../../utils/stock";
-import { PricingError, priceLine, roundBill, splitGst, toPaise, toRupees, valueOldMetal } from "../../../utils/pricing";
+import { PricingError, priceLine, roundBill, splitGst, spreadBillDiscount, toPaise, toRupees, valueOldMetal } from "../../../utils/pricing";
 import { branchIdsFor, type Staff } from "../../../utils/staff";
 import {
   BOOKING,
@@ -237,6 +237,24 @@ export async function buildBill(strapi: any, staff: Staff, request: BillRequest,
       making,
       ...price,
     });
+  }
+
+  // A discount the salesperson gave on the showroom tablet comes off the whole bill, before GST.
+  const showroomDiscount = estimate ? Number(estimate.discount ?? 0) : 0;
+  if (showroomDiscount > 0) {
+    const billed = new Set(lines.map((line) => line.itemId));
+    if ((estimate.lines ?? []).every((line: { itemId: number }) => billed.has(line.itemId))) {
+      const split = spreadBillDiscount(lines, showroomDiscount);
+      lines.forEach((line, index) => {
+        line.makingDiscount = toRupees(toPaise(line.makingDiscount) + split[index].discount);
+        line.taxableValue = toRupees(split[index].taxable);
+        line.gst = toRupees(split[index].gst);
+        line.total = toRupees(split[index].taxable + split[index].gst);
+      });
+      warnings.push(`The showroom discount of ₹${showroomDiscount.toLocaleString("en-IN")} from ${estimate.number} is applied.`);
+    } else {
+      warnings.push(`The showroom discount of ₹${showroomDiscount.toLocaleString("en-IN")} on ${estimate.number} applies only when every piece on it is billed together.`);
+    }
   }
 
   const taxablePaise = sumPaise(lines.map((line) => line.taxableValue));

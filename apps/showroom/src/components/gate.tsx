@@ -14,9 +14,9 @@ const IDLE_LOCK_MS = 10 * 60 * 1000;
 type Person = { id: number; name: string; staffRole: string };
 
 const FEATURES = [
-  { value: "Every design", label: "with live prices" },
-  { value: "Tray & rack", label: "for each piece" },
-  { value: "One tap", label: "to the counter" },
+  { value: "Every piece", label: "with today's price" },
+  { value: "One basket", label: "for each customer" },
+  { value: "One estimate", label: "for the counter" },
 ];
 
 function Loading() {

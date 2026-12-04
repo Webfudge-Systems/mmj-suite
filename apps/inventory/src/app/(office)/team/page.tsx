@@ -85,6 +85,7 @@ function MemberForm({ member, branches, onSaved, onClose }: { member?: TeamMembe
   const [role, setRole] = useState<StaffRole | "">((member?.staffRole as StaffRole) ?? "");
   const [branchIds, setBranchIds] = useState<number[]>(member ? member.branches.map((branch) => branch.id) : pickable.length === 1 ? [pickable[0].id] : []);
   const [password, setPassword] = useState("");
+  const [discount, setDiscount] = useState(member?.maxBillDiscount != null ? String(member.maxBillDiscount) : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,6 +97,7 @@ function MemberForm({ member, branches, onSaved, onClose }: { member?: TeamMembe
     !role && "Choose a role.",
     !allBranches && !branchIds.length && "Choose at least one branch.",
     !member && !password && "Set their first password.",
+    discount.trim() !== "" && !(Number(discount) >= 0 && Number.isFinite(Number(discount))) && "Enter the discount limit in rupees, or leave it empty.",
     passwordWeak && "The password needs at least 8 characters, with letters and digits.",
   ];
 
@@ -108,7 +110,7 @@ function MemberForm({ member, branches, onSaved, onClose }: { member?: TeamMembe
     if (missing.some(Boolean)) return;
     setBusy(true);
     setError(null);
-    const body = { fullName, email, phone, staffRole: role, branchIds: allBranches ? [] : branchIds, ...(password ? { password } : {}) };
+    const body = { fullName, email, phone, staffRole: role, branchIds: allBranches ? [] : branchIds, maxBillDiscount: discount.trim() === "" ? null : Number(discount), ...(password ? { password } : {}) };
     try {
       const { data } = member ? await api.put<{ data: TeamMember }>(`/staff/team/${member.id}`, body) : await api.post<{ data: TeamMember }>("/staff/team", { ...body, username });
       onSaved(data, !!password);
@@ -157,6 +159,11 @@ function MemberForm({ member, branches, onSaved, onClose }: { member?: TeamMembe
         <Field label={member ? "New password" : "First password"} htmlFor="member-password" hint={member ? "Leave empty to keep their password." : "At least 8 characters with letters and digits. Tell it to them in person."}>
           <PasswordInput id="member-password" value={password} onChange={setPassword} placeholder={member ? "Unchanged" : undefined} />
         </Field>
+        {role !== "owner" && (
+          <Field label="Most they can discount on one bill" htmlFor="member-discount" hint="In rupees, taken off the whole bill on the showroom tablet. Empty uses the shop default of ₹1,000.">
+            <Input id="member-discount" inputMode="numeric" value={discount} disabled={self && !isOwner} onChange={(event) => setDiscount(event.target.value.replace(/[^\d]/g, ""))} placeholder="1000" className="tabular-nums" />
+          </Field>
+        )}
       </div>
 
       <fieldset className="grid gap-2">

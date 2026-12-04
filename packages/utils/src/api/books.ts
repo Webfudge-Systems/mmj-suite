@@ -111,9 +111,14 @@ export type Employee = {
   bankDetails: string | null;
   notes: string | null;
   branch: { id: number; name: string; code: string } | null;
+  /** The staff login this employee is linked to, if any. Name and mobile then come from it. */
+  staff: { id: number; username: string; fullName: string | null; staffRole: string | null; phone: string | null; blocked: boolean } | null;
   advanceOutstanding?: number;
   lastPaidMonth?: string | null;
 };
+
+/** A staff account that can be linked to an employee. */
+export type StaffOption = { id: number; name: string; username: string; staffRole: string; phone: string | null; linkedTo: { id: number; name: string } | null };
 
 export type PayslipRef = { id: number; number: string; month: string; gross: number; totalDeductions: number; net: number; status: "draft" | "paid"; paidOn: string | null };
 

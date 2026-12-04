@@ -82,6 +82,25 @@ export function priceLine(input: LineInput): LinePrice {
   };
 }
 
+/**
+ * Spreads a discount over the lines of a bill in proportion to their taxable
+ * value, then takes GST on what is left of each line. Amounts are in paise.
+ * The showroom slip and the counter's invoice both use this, so they agree.
+ */
+export function spreadBillDiscount(lines: { taxableValue: number; gst: number }[], discount: number) {
+  const taxable = lines.map((line) => toPaise(line.taxableValue));
+  const total = taxable.reduce((sum, value) => sum + value, 0);
+  const off = Math.min(Math.max(toPaise(discount), 0), total);
+  let left = off;
+  return lines.map((line, index) => {
+    const share = index === lines.length - 1 ? left : Math.min(left, total ? Math.floor((off * taxable[index]) / total) : 0);
+    left -= share;
+    const keep = taxable[index] - share;
+    const gst = taxable[index] ? Math.round((toPaise(line.gst) * keep) / taxable[index]) : toPaise(line.gst);
+    return { discount: share, taxable: keep, gst };
+  });
+}
+
 /** Rounds a bill to the nearest rupee, as printed. */
 export function roundBill(total: number): { rounded: number; roundOff: number } {
   const paise = toPaise(total);

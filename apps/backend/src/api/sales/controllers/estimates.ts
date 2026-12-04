@@ -5,6 +5,7 @@ import { staffOf } from "../../stock/lib/common";
 import { buildBill, serializeQuote } from "../lib/bill";
 import { CUSTOMER, ESTIMATE, ESTIMATE_ROLES, branchRef, customerRef, nextNumber, person } from "../lib/common";
 import { changePiece } from "../lib/pieces";
+import { billDiscountLimit, buildSlip, checkDiscount } from "../lib/slip";
 
 const ITEM = "api::item.item";
 
@@ -21,6 +22,7 @@ function serialize(estimate: any) {
     number: estimate.number,
     status: estimate.status,
     note: estimate.note ?? null,
+    discount: Number(estimate.discount ?? 0),
     createdAt: estimate.createdAt,
     billedAt: estimate.billedAt ?? null,
     cancelledAt: estimate.cancelledAt ?? null,
@@ -42,6 +44,11 @@ export async function releaseFromEstimate(strapi: any, staff: any, estimate: any
 }
 
 export default ({ strapi }: { strapi: any }) => ({
+  /** How much this salesperson may take off one bill. Null means no limit. */
+  async discountLimit(ctx: any) {
+    ctx.body = { data: { limit: billDiscountLimit(staffOf(ctx) as any) } };
+  },
+
   /** Sends pieces to the billing counter. Used by the showroom tablets and the counter itself. */
   async create(ctx: any) {
     const staff = staffOf(ctx);
@@ -78,6 +85,13 @@ export default ({ strapi }: { strapi: any }) => ({
       items.push(item);
     }
 
+    const discount = Math.round(Number(body.discount ?? 0) * 100) / 100 || 0;
+    if (discount > 0) {
+      const priced = await strapi.db.query(ITEM).findMany({ where: { id: { $in: unique } }, populate: { making: true, design: { select: ["id", "name"] }, photos: true } });
+      const slip = await buildSlip(strapi, staff, priced, 0);
+      checkDiscount(staff as any, discount, slip.subtotal);
+    }
+
     const estimate = await strapi.db.transaction(async () => {
       const number = await nextNumber(strapi, staff, "estimate", "EST");
       const created = await strapi.documents(ESTIMATE).create({
@@ -85,6 +99,7 @@ export default ({ strapi }: { strapi: any }) => ({
           number,
           status: "open",
           lines: items.map((item) => ({ itemId: item.id, tagNumber: item.tagNumber })),
+          discount,
           note: typeof body.note === "string" ? body.note.trim().slice(0, 500) || null : null,
           customer: customer?.documentId ?? null,
           salesperson: staff.documentId,
@@ -132,7 +147,19 @@ export default ({ strapi }: { strapi: any }) => ({
         quote = { error: (error as Error).message };
       }
     }
-    ctx.body = { data: { ...serialize(estimate), quote } };
+    let slip = null;
+    if (estimate.status === "open") {
+      try {
+        const items = await strapi.db.query(ITEM).findMany({
+          where: { id: { $in: (estimate.lines ?? []).map((line: { itemId: number }) => line.itemId) } },
+          populate: { making: true, design: { select: ["id", "name"] }, photos: true },
+        });
+        slip = await buildSlip(strapi, staff, items, Number(estimate.discount ?? 0));
+      } catch (error) {
+        slip = { error: (error as Error).message };
+      }
+    }
+    ctx.body = { data: { ...serialize(estimate), quote, slip } };
   },
 
   /** Takes pieces off an estimate, or cancels it if none are left. The pieces stay with the salesperson. */

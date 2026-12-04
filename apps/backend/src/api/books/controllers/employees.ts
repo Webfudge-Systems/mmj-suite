@@ -25,11 +25,18 @@ export async function advanceTotals(strapi: any, staff: any, exceptSlip?: number
   return { given, recovered, outstanding: (employeeId: number) => Math.max(0, round2((given.get(employeeId) ?? 0) - (recovered.get(employeeId) ?? 0))) };
 }
 
+/** The name and mobile of an employee. When linked to a staff login they come from the Team record. */
+export const display = (employee: any) => ({
+  name: employee.staff ? employee.staff.fullName || employee.staff.username : employee.name,
+  phone: employee.staff?.phone || employee.phone || null,
+});
+
 const serialize = (employee: any, extra: Record<string, unknown> = {}) => ({
   id: employee.id,
-  name: employee.name,
+  name: display(employee).name,
   role: employee.role ?? null,
-  phone: employee.phone ?? null,
+  phone: display(employee).phone,
+  staff: employee.staff ? { id: employee.staff.id, username: employee.staff.username, fullName: employee.staff.fullName ?? null, staffRole: employee.staff.staffRole ?? null, phone: employee.staff.phone ?? null, blocked: !!employee.staff.blocked } : null,
   monthlySalary: round2(employee.monthlySalary),
   joinedOn: employee.joinedOn ?? null,
   leftOn: employee.leftOn ?? null,
@@ -40,7 +47,8 @@ const serialize = (employee: any, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const POPULATE = { branch: { select: ["id", "name", "code"] } };
+export const EMPLOYEE_POPULATE = { branch: { select: ["id", "name", "code"] }, staff: { select: ["id", "username", "fullName", "phone", "staffRole", "blocked"] } };
+const POPULATE = EMPLOYEE_POPULATE;
 
 export default ({ strapi }: { strapi: any }) => ({
   async list(ctx: any) {
@@ -93,9 +101,22 @@ export default ({ strapi }: { strapi: any }) => ({
     requireAdmin(staff, "change employees");
     const body = ctx.request.body ?? {};
     const id = idOf(ctx.params.id);
-    const existing = id ? await strapi.db.query(EMPLOYEE).findOne({ where: { id, ...orgOf(staff) } }) : null;
+    const existing = id ? await strapi.db.query(EMPLOYEE).findOne({ where: { id, ...orgOf(staff) }, populate: { staff: { select: ["id", "fullName", "username", "documentId"] } } }) : null;
     if (id && !existing) throw new errors.NotFoundError("Employee not found.");
-    const name = clean(body.name ?? existing?.name, 80);
+    // An optional link to a staff login: name and mobile then come from the Team record.
+    let login: any = existing?.staff ?? null;
+    if (body.staffId !== undefined) {
+      if (!body.staffId) login = null;
+      else {
+        login = await strapi.db.query("plugin::users-permissions.user").findOne({ where: { id: Number(body.staffId), organization: { id: staff.organization.id }, staffRole: { $notNull: true } } });
+        if (!login) throw new errors.ValidationError("That staff account does not exist.");
+        const taken = await strapi.db.query(EMPLOYEE).findOne({ where: { staff: { id: login.id }, ...(id ? { id: { $ne: id } } : {}) } });
+        if (taken) throw new errors.ValidationError(`${login.fullName || login.username} is already linked to another employee.`);
+      }
+    }
+    // Unlinking keeps the name the employee has now, which was the Team name until this moment.
+    const current = existing ? (existing.staff ? existing.staff.fullName || existing.staff.username : existing.name) : undefined;
+    const name = login ? login.fullName || login.username : clean(body.name ?? current, 80);
     if (!name) throw new errors.ValidationError("Enter the employee's name.");
     const salary = round2(body.monthlySalary ?? existing?.monthlySalary ?? 0);
     if (!(salary >= 0) || salary > 10000000) throw new errors.ValidationError("Enter the monthly salary.");
@@ -109,6 +130,7 @@ export default ({ strapi }: { strapi: any }) => ({
       bankDetails: body.bankDetails !== undefined ? clean(body.bankDetails, 500) : (existing?.bankDetails ?? null),
       notes: body.notes !== undefined ? clean(body.notes, 500) : (existing?.notes ?? null),
     };
+    if (body.staffId !== undefined) data.staff = login ? login.documentId : null;
     if (body.isActive !== undefined) data.isActive = body.isActive !== false;
     if (body.branchId) data.branch = (await requireBranch(strapi, staff, body.branchId)).documentId;
     let saved: any;
@@ -116,6 +138,25 @@ export default ({ strapi }: { strapi: any }) => ({
     else saved = await strapi.documents(EMPLOYEE).create({ data: { ...data, isActive: true, organization: staff.organization.documentId } });
     ctx.status = existing ? 200 : 201;
     ctx.body = { data: serialize(await strapi.db.query(EMPLOYEE).findOne({ where: { id: saved.id }, populate: POPULATE })) };
+  },
+
+  /** Staff accounts that can be linked to an employee: not blocked, and not already linked to someone else. */
+  async staffOptions(ctx: any) {
+    const staff = staffOf(ctx);
+    requireAdmin(staff, "see salaries");
+    const people = await strapi.db.query("plugin::users-permissions.user").findMany({ where: { ...orgOf(staff), staffRole: { $notNull: true }, blocked: false }, orderBy: { fullName: "asc" } });
+    const links = await strapi.db.query(EMPLOYEE).findMany({ where: { ...orgOf(staff), staff: { id: { $notNull: true } } }, select: ["id", "name"], populate: { staff: { select: ["id"] } } });
+    const linked = new Map<number, { id: number; name: string }>(links.map((link: any) => [link.staff.id, { id: link.id, name: link.name }]));
+    ctx.body = {
+      data: people.map((person: any) => ({
+        id: person.id,
+        name: person.fullName || person.username,
+        username: person.username,
+        staffRole: person.staffRole,
+        phone: person.phone ?? null,
+        linkedTo: linked.get(person.id) ?? null,
+      })),
+    };
   },
 
   /** Gives an advance: money out of an account, to be taken back on a later pay slip. */

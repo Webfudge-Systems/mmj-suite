@@ -4,13 +4,84 @@
 @source "../../../../packages/ui/src";
 @source "../../../../packages/auth/src";
 
+/* The showroom shares the landing page's look: same palette, type and shapes. */
+@theme {
+  --color-mist: #edf1f9;
+  --color-mist-deep: #dbe3f3;
+  --color-sky: #4a6cc0;
+  --color-fog: #f4f4f5;
+  --color-stone: #af9c87;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @layer base {
-  /* Tablets: no tap flash, no text selection when swiping cards. */
   html {
     -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
   }
   button,
   a {
     touch-action: manipulation;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.12;
+  }
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility eyebrow {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+@utility wordmark {
+  text-transform: uppercase;
+  letter-spacing: 0.28em;
+  font-weight: 600;
+}
+
+/* Deep blue wash, dark top-left to a pale sky at the far edge. */
+@utility bg-brand-wash {
+  background-image: linear-gradient(150deg, var(--color-navy-deep) 0%, var(--color-navy) 38%, var(--color-sky) 78%, #b9c9ec 100%);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility animate-rise {
+  animation: rise 0.6s var(--ease-out-soft) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-rise {
+    animation: none;
   }
 }

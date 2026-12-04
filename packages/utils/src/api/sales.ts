@@ -116,11 +116,26 @@ export type Quote = {
   warnings: string[];
 };
 
+/** An estimate as the customer sees it: each piece, the discount and the amount to pay. */
+export type Slip = {
+  lines: { itemId: number; tagNumber: string; name: string; purity: Purity; netWeight: number; photo: ImageRef | null; pricing: PiecePricing | null }[];
+  rateCard: { id: number; effectiveFrom: string } | null;
+  subtotal: number;
+  discount: number;
+  taxable: number;
+  gst: number;
+  roundOff: number;
+  totalBefore: number;
+  total: number;
+};
+
 export type Estimate = {
   id: number;
   number: string;
   status: "open" | "billed" | "cancelled";
   note: string | null;
+  /** Rupees taken off the whole bill before GST. */
+  discount: number;
   createdAt: string;
   billedAt: string | null;
   cancelledAt: string | null;
@@ -130,6 +145,7 @@ export type Estimate = {
   branch: BranchRef | null;
   invoice: { id: number; number: string } | null;
   quote?: Quote | { error: string } | null;
+  slip?: Slip | { error: string } | null;
 };
 
 export type InvoiceSummary = {
@@ -304,6 +320,7 @@ export type FloorPiece = {
   heldBy: { id: number; name: string | null } | null;
   heldSince: string | null;
   pricing: PiecePricing | null;
+  making?: { type: "per_gram" | "percent" | "fixed"; value: number } | null;
   design?: { id: number; code: string; name: string } | null;
   photos: ImageRef[];
 };
@@ -322,6 +339,24 @@ export type FloorDesign = {
   priceTo: number | null;
   weightFrom: number;
   weightTo: number;
+};
+
+/** One piece in the showroom feed. */
+export type FloorItem = {
+  id: number;
+  tagNumber: string;
+  name: string;
+  design: { id: number; code: string };
+  category: { id: number; name: string } | null;
+  metal: string;
+  purity: Purity;
+  grossWeight: number;
+  netWeight: number;
+  price: number | null;
+  pricing: Pick<PiecePricing, "price" | "taxableValue" | "gst"> | null;
+  status: "in_stock" | "with_staff" | "reserved";
+  here: boolean;
+  image: ImageRef | null;
 };
 
 export type DeviceInfo = { id: number; name: string; branch: BranchRef; organization?: string };
@@ -350,6 +385,8 @@ export type TeamMember = {
   staffRole: string;
   blocked: boolean;
   hasPin: boolean;
+  /** Rupees they may discount on one bill. Null uses the shop default of ₹1,000. */
+  maxBillDiscount: number | null;
   createdAt: string | null;
   branches: { id: number; name: string; code: string }[];
 };

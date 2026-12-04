@@ -16,6 +16,8 @@ export default (plugin: any) => {
       relation: "manyToMany",
       target: "api::branch.branch",
     },
+    // Largest discount, in rupees, this person may give on one bill. Empty means the shop default.
+    maxBillDiscount: { type: "integer", min: 0 },
     // Showroom tablet PIN. Stored as a salted scrypt hash, never readable through the API.
     pinHash: { type: "string", private: true, configurable: false },
     pinFailures: { type: "integer", default: 0, private: true, configurable: false },

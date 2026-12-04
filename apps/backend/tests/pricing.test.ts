@@ -6,6 +6,7 @@ import {
   roundBill,
   rupeesInWords,
   splitGst,
+  spreadBillDiscount,
   valueOldMetal,
 } from "../src/utils/pricing";
 
@@ -74,5 +75,26 @@ describe("rupeesInWords", () => {
     expect(rupeesInWords(12500000)).toBe("Rupees One Crore Twenty Five Lakh Only");
     expect(rupeesInWords(45.5)).toBe("Rupees Forty Five and Fifty Paise Only");
     expect(rupeesInWords(0)).toBe("Rupees Zero Only");
+  });
+});
+
+describe("spreadBillDiscount", () => {
+  const lines = [
+    { taxableValue: 20000, gst: 600 },
+    { taxableValue: 30000, gst: 900 },
+  ];
+
+  it("takes the whole discount off the taxable value, split by value, with GST following", () => {
+    const split = spreadBillDiscount(lines, 1000);
+    expect(split.map((line) => line.discount)).toEqual([40000, 60000]);
+    expect(split.reduce((sum, line) => sum + line.discount, 0)).toBe(100000);
+    expect(split[0].taxable).toBe(1960000);
+    expect(split[0].gst).toBe(58800);
+  });
+
+  it("never discounts more than the bill and leaves no stray paisa", () => {
+    const split = spreadBillDiscount([{ taxableValue: 333.33, gst: 10 }, { taxableValue: 333.33, gst: 10 }, { taxableValue: 333.34, gst: 10 }], 1);
+    expect(split.reduce((sum, line) => sum + line.discount, 0)).toBe(100);
+    expect(spreadBillDiscount(lines, 999999).reduce((sum, line) => sum + line.taxable, 0)).toBe(0);
   });
 });

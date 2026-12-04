@@ -1,193 +1,158 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ArrowDown } from "lucide-react";
 import { useApi, useResource } from "@webfudge/auth/components";
-import { Alert, Button, EmptyState, Input, Spinner, cn } from "@webfudge/ui";
-import type { Category, FloorDesign } from "@webfudge/utils/api";
-import { DesignCard } from "@/components/design-card";
+import { LiveRateBoard } from "@webfudge/ui";
+import type { Category, FloorItem } from "@webfudge/utils/api";
+import { formatRupees } from "@webfudge/utils/formatters";
+import { Feed } from "@/components/feed";
+import { Shell } from "@/components/shell";
+import { API_URL, mediaUrl } from "@/lib/device";
 import { useFloor } from "@/lib/floor";
 
-const PRICES: { label: string; min?: number; max?: number }[] = [
-  { label: "Any price" },
-  { label: "Under ₹50,000", max: 50000 },
-  { label: "₹50,000 – 1 lakh", min: 50000, max: 100000 },
-  { label: "₹1 – 2 lakh", min: 100000, max: 200000 },
-  { label: "₹2 – 5 lakh", min: 200000, max: 500000 },
-  { label: "Above ₹5 lakh", min: 500000 },
-];
+/** Deep blue band with the headline, and three pieces from the floor set into it. */
+function Hero() {
+  const api = useApi();
+  const { branchId, device } = useFloor();
+  const [picks, setPicks] = useState<FloorItem[]>([]);
 
-const WEIGHTS: { label: string; min?: number; max?: number }[] = [
-  { label: "Any weight" },
-  { label: "Under 5 g", max: 5 },
-  { label: "5 – 10 g", min: 5, max: 10 },
-  { label: "10 – 25 g", min: 10, max: 25 },
-  { label: "25 – 50 g", min: 25, max: 50 },
-  { label: "Above 50 g", min: 50 },
-];
+  useEffect(() => {
+    let alive = true;
+    api
+      .get<{ data: FloorItem[] }>(`/floor/pieces?branchId=${branchId}&sort=price_desc&pageSize=12`)
+      .then((result) => alive && setPicks(result.data.filter((item) => item.image).slice(0, 3)))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [api, branchId]);
 
-const METALS = [
-  ["", "All metals"],
-  ["gold", "Gold"],
-  ["silver", "Silver"],
-  ["platinum", "Platinum"],
-];
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "h-10 shrink-0 rounded-lg border px-4 text-[14px] font-semibold whitespace-nowrap transition-all duration-200",
-        active ? "border-transparent bg-navy text-white shadow-lg" : "border-gray-100 bg-white text-gray-700 shadow-sm hover:shadow-md",
-      )}
-    >
-      {children}
-    </button>
+    <section className="relative isolate overflow-hidden rounded-b-[2rem] bg-brand-wash text-white sm:rounded-b-[3rem]">
+      <Shell className="grid min-h-[360px] items-center gap-10 py-12 md:grid-cols-[1.1fr_1fr] md:py-14 lg:min-h-[420px]">
+        <div className="animate-rise">
+          <h1 className="max-w-[14ch] text-[clamp(2.2rem,4.6vw,3.6rem)] leading-[1.08] font-light tracking-[-0.01em]">Every piece in the {device.branch.name} showroom</h1>
+          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-white/80">Hallmarked and priced at today&apos;s rate. Tap Add on anything you like and it goes into your basket.</p>
+          <div className="mt-8 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 p-1.5 backdrop-blur-md">
+            <a href="#pieces" className="flex items-center gap-3 py-2 pr-1 pl-5 text-[13px] transition-colors hover:text-gold">
+              Shop pieces
+              <span className="grid size-8 place-items-center rounded-full bg-white text-navy">
+                <ArrowDown className="size-4" aria-hidden />
+              </span>
+            </a>
+            <a href="#explore" className="rounded-full bg-white px-5 py-2.5 text-[13px] font-medium text-navy transition-colors hover:bg-gold hover:text-ink">
+              Collections
+            </a>
+          </div>
+        </div>
+        {picks.length > 0 && (
+          <div className="animate-rise hidden grid-cols-3 gap-3 md:grid" style={{ animationDelay: "120ms" }}>
+            {picks.map((item, index) => (
+              <Link key={item.id} href={`/item/${item.id}`} className={`group block overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/20 ${index === 1 ? "mt-8" : ""}`}>
+                <span className="relative block aspect-[3/4]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={mediaUrl(item.image!.url)} alt={item.name} className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]" />
+                </span>
+                <span className="block bg-white/95 px-3 py-2.5 text-ink">
+                  <span className="block truncate text-[12px] font-medium">{item.name}</span>
+                  <span className="block text-[12px] text-ash tabular-nums">{item.price !== null ? formatRupees(item.price) : "At the counter"}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Shell>
+    </section>
   );
 }
 
-type Result = { data: FloorDesign[]; meta: { pagination: { page: number; pageCount: number; total: number } } };
-
-export default function CollectionPage() {
+/** A round tile per category, each showing a piece from it, as on the website. */
+function Explore({ active }: { active: number | null }) {
   const api = useApi();
   const { branchId } = useFloor();
   const categories = useResource<{ data: Category[] }>("/stock/categories");
-  const [q, setQ] = useState("");
-  const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [metal, setMetal] = useState("");
-  const [price, setPrice] = useState(0);
-  const [weight, setWeight] = useState(0);
-  const [everywhere, setEverywhere] = useState(false);
-  const [sort, setSort] = useState("newest");
-  const [page, setPage] = useState(1);
-  const [designs, setDesigns] = useState<FloorDesign[]>([]);
-  const [meta, setMeta] = useState<Result["meta"] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const filters = new URLSearchParams({ branchId: String(branchId), sort, pageSize: "24" });
-  if (q.trim()) filters.set("q", q.trim());
-  if (categoryId) filters.set("categoryId", String(categoryId));
-  if (metal) filters.set("metal", metal);
-  if (PRICES[price].min) filters.set("minPrice", String(PRICES[price].min));
-  if (PRICES[price].max) filters.set("maxPrice", String(PRICES[price].max));
-  if (WEIGHTS[weight].min) filters.set("minWeight", String(WEIGHTS[weight].min));
-  if (WEIGHTS[weight].max) filters.set("maxWeight", String(WEIGHTS[weight].max));
-  if (everywhere) filters.set("scope", "all");
-  const key = filters.toString();
+  const [photos, setPhotos] = useState<Record<number, string>>({});
 
   useEffect(() => {
-    let active = true;
-    const timer = window.setTimeout(() => {
-      api
-        .get<Result>(`/floor/designs?${key}&page=${page}`)
-        .then((result) => {
-          if (!active) return;
-          setDesigns((current) => (page === 1 ? result.data : [...current, ...result.data]));
-          setMeta(result.meta);
-          setError(null);
-        })
-        .catch((cause) => active && setError((cause as Error).message))
-        .finally(() => active && setLoading(false));
-    }, 200);
+    const list = categories.data?.data ?? [];
+    let alive = true;
+    Promise.all(
+      list.map((category) =>
+        api
+          .get<{ data: FloorItem[] }>(`/floor/pieces?branchId=${branchId}&categoryId=${category.id}&pageSize=1`)
+          .then((result) => [category.id, result.data[0]?.image?.url ?? ""] as const)
+          .catch(() => [category.id, ""] as const),
+      ),
+    ).then((pairs) => alive && setPhotos(Object.fromEntries(pairs.filter(([, url]) => url))));
     return () => {
-      active = false;
-      window.clearTimeout(timer);
+      alive = false;
     };
-  }, [api, key, page]);
+  }, [api, branchId, categories.data]);
 
-  /** Any filter change starts the list again from the top. */
-  const refine = <T,>(set: (value: T) => void) => (value: T) => {
-    set(value);
-    setPage(1);
-    setLoading(true);
-  };
+  const list = categories.data?.data ?? [];
+  if (!list.length) return null;
+  return (
+    <section id="explore" className="scroll-mt-24 pt-14 sm:pt-16" aria-label="Collections">
+      <Shell>
+        <h2 className="text-center text-[clamp(1.7rem,3vw,2.4rem)] text-ink">Explore by style</h2>
+      </Shell>
+      <div className="no-scrollbar mt-8 overflow-x-auto">
+        <ul className="mx-auto flex w-max min-w-full justify-center gap-6 px-5 sm:gap-8 sm:px-8">
+          {list.map((category) => (
+            <li key={category.id}>
+              <Link href={active === category.id ? "/" : `/?category=${category.id}#pieces`} scroll={false} className="group flex w-[104px] flex-col items-center gap-3 sm:w-[124px]">
+                <span
+                  className={`relative block size-[104px] overflow-hidden rounded-full bg-[radial-gradient(circle_at_50%_35%,#ffffff,var(--color-fog)_70%)] ring-1 transition duration-500 ease-[var(--ease-out-soft)] group-hover:ring-4 group-hover:ring-mist-deep sm:size-[124px] ${active === category.id ? "ring-4 ring-navy" : "ring-line"}`}
+                >
+                  {photos[category.id] && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={mediaUrl(photos[category.id])} alt="" loading="lazy" className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-110" />
+                  )}
+                </span>
+                <span className={`text-[13px] font-medium transition-colors group-hover:text-navy ${active === category.id ? "text-navy" : "text-ink"}`}>{category.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function Home() {
+  const params = useSearchParams();
+  const q = params.get("q") ?? "";
+  const category = Number(params.get("category")) || null;
+  const categories = useResource<{ data: Category[] }>("/stock/categories");
+  const name = category ? categories.data?.data.find((entry) => entry.id === category)?.name : null;
 
   return (
-    <div className="grid gap-5">
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/40 bg-white/95 p-3 shadow-lg backdrop-blur-xl">
-        <div className="relative w-full max-w-md">
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-gray-400" aria-hidden />
-        <Input
-          id="collection-search"
-          value={q}
-          onChange={(event) => refine(setQ)(event.target.value)}
-          placeholder="Search a design, number or tag"
-          className="h-12 rounded-full border-navy/40 pl-12 text-base"
-          inputMode="search"
-        />
-        </div>
-        <label className="flex h-12 items-center gap-2 rounded-full border border-gray-200 bg-white px-4 text-[14px] font-semibold text-gray-700 shadow-sm">
-          <input type="checkbox" checked={everywhere} onChange={(event) => refine(setEverywhere)(event.target.checked)} className="size-5 accent-navy" />
-          Include other branches
-        </label>
-        <select
-          aria-label="Sort"
-          value={sort}
-          onChange={(event) => refine(setSort)(event.target.value)}
-          className="h-12 rounded-full border border-gray-200 bg-white px-4 text-[14px] font-semibold text-gray-700 shadow-sm focus:ring-2 focus:ring-navy focus:outline-none"
-        >
-          <option value="newest">Newest first</option>
-          <option value="price_asc">Price: low to high</option>
-          <option value="price_desc">Price: high to low</option>
-        </select>
-      </div>
-
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        <Chip active={categoryId === null} onClick={() => refine(setCategoryId)(null)}>
-          Everything
-        </Chip>
-        {categories.data?.data.map((category) => (
-          <Chip key={category.id} active={categoryId === category.id} onClick={() => refine(setCategoryId)(category.id)}>
-            {category.name}
-          </Chip>
-        ))}
-      </div>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        {METALS.map(([value, label]) => (
-          <Chip key={value} active={metal === value} onClick={() => refine(setMetal)(value)}>
-            {label}
-          </Chip>
-        ))}
-        <span className="w-2 shrink-0" />
-        {PRICES.map((entry, index) => (
-          <Chip key={entry.label} active={price === index} onClick={() => refine(setPrice)(index)}>
-            {entry.label}
-          </Chip>
-        ))}
-        <span className="w-2 shrink-0" />
-        {WEIGHTS.map((entry, index) => (
-          <Chip key={entry.label} active={weight === index} onClick={() => refine(setWeight)(index)}>
-            {entry.label}
-          </Chip>
-        ))}
-      </div>
-
-      {error && <Alert tone="risk">{error}</Alert>}
-      {loading && page === 1 ? (
-        <div className="grid place-items-center py-20 text-navy">
-          <Spinner />
-        </div>
-      ) : !designs.length ? (
-        <EmptyState title="Nothing matches" description="Try fewer filters, or include other branches." />
-      ) : (
-        <>
-          <p className="text-[13px] text-ash">{meta?.pagination.total} designs</p>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-            {designs.map((design) => (
-              <DesignCard key={design.id} design={design} />
-            ))}
+    <>
+      <Hero />
+      <Shell className="mt-6 hidden sm:block">
+        <LiveRateBoard apiUrl={API_URL} variant="strip" only={["24KT", "22KT", "18KT", "999"]} />
+      </Shell>
+      <Explore active={category} />
+      <section id="pieces" className="scroll-mt-24 pt-14 sm:pt-16" aria-label="Pieces">
+        <Shell className="grid gap-8">
+          <div>
+            <h2 className="text-[clamp(1.7rem,3vw,2.4rem)] text-ink">{q ? `Results for “${q}”` : name ? name : "All pieces"}</h2>
+            <p className="mt-2 text-[14px] text-ash">{q || name ? "Clear the search or pick another style above to see more." : "Everything on the floor today, newest first."}</p>
           </div>
-          {meta && meta.pagination.page < meta.pagination.pageCount && (
-            <Button variant="secondary" size="lg" className="justify-self-center" onClick={() => setPage((value) => value + 1)}>
-              Show more
-            </Button>
-          )}
-        </>
-      )}
-    </div>
+          <Feed q={q} categoryId={category} />
+        </Shell>
+      </section>
+    </>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense>
+      <Home />
+    </Suspense>
   );
 }

@@ -2,13 +2,13 @@ import { errors } from "@strapi/utils";
 import { idOf, paging, staffOf } from "../../stock/lib/common";
 import { indiaDate, nextNumber } from "../../sales/lib/common";
 import { EMPLOYEE, ENTRY, ENTRY_POPULATE, SALARY_CATEGORY, SLIP, clean, orgOf, person, postEntry, requireAccount, requireAdmin, round2, systemCategory, validDate, voidEntry } from "../lib/ledger";
-import { advanceTotals } from "./employees";
+import { EMPLOYEE_POPULATE, advanceTotals, display } from "./employees";
 
 type Line = { label: string; amount: number };
 type Deduction = Line & { kind: "advance" | "fine" | "other" };
 
 const POPULATE = {
-  employee: { select: ["id", "name", "role", "phone", "monthlySalary", "isActive"] },
+  employee: { select: ["id", "name", "role", "phone", "monthlySalary", "isActive"], populate: { staff: { select: ["id", "fullName", "username", "phone"] } } },
   paidFrom: { select: ["id", "name", "kind"] },
   entry: { select: ["id", "number"] },
   branch: { select: ["id", "name", "code"] },
@@ -58,7 +58,7 @@ function serialize(slip: any) {
     number: slip.number,
     month: slip.month,
     status: slip.status,
-    employee: slip.employee ? { id: slip.employee.id, name: slip.employee.name, role: slip.employee.role ?? null, phone: slip.employee.phone ?? null } : null,
+    employee: slip.employee ? { id: slip.employee.id, name: display(slip.employee).name, role: slip.employee.role ?? null, phone: display(slip.employee).phone } : null,
     employeeName: slip.employeeName,
     employeeRole: slip.employeeRole ?? null,
     baseSalary: round2(slip.baseSalary),
@@ -151,7 +151,7 @@ export default ({ strapi }: { strapi: any }) => ({
     const body = ctx.request.body ?? {};
     const month = validMonth(body.month);
     if (!month) throw new errors.ValidationError("Choose the month.");
-    const employee = await strapi.db.query(EMPLOYEE).findOne({ where: { id: idOf(body.employeeId) ?? -1, ...orgOf(staff) }, populate: { branch: true } });
+    const employee = await strapi.db.query(EMPLOYEE).findOne({ where: { id: idOf(body.employeeId) ?? -1, ...orgOf(staff) }, populate: { ...EMPLOYEE_POPULATE, branch: true } });
     if (!employee) throw new errors.ValidationError("Choose the employee.");
     if (await strapi.db.query(SLIP).findOne({ where: { employee: { id: employee.id }, month } })) throw new errors.ValidationError(`${employee.name} already has a slip for ${month}.`);
     const deductions = deductionLines(body.deductions);
@@ -162,7 +162,7 @@ export default ({ strapi }: { strapi: any }) => ({
         number: await nextNumber(strapi, staff, "pay-slip", "PS"),
         month,
         employee: employee.documentId,
-        employeeName: employee.name,
+        employeeName: display(employee).name,
         employeeRole: employee.role ?? null,
         baseSalary: Number(employee.monthlySalary),
         ...sums,
@@ -183,7 +183,7 @@ export default ({ strapi }: { strapi: any }) => ({
     requireAdmin(staff, "make pay slips");
     const month = validMonth(ctx.request.body?.month);
     if (!month) throw new errors.ValidationError("Choose the month.");
-    const employees = await strapi.db.query(EMPLOYEE).findMany({ where: { ...orgOf(staff), isActive: true }, populate: { branch: true }, orderBy: { name: "asc" } });
+    const employees = await strapi.db.query(EMPLOYEE).findMany({ where: { ...orgOf(staff), isActive: true }, populate: { ...EMPLOYEE_POPULATE, branch: true }, orderBy: { name: "asc" } });
     const existing = await strapi.db.query(SLIP).findMany({ where: { ...orgOf(staff), month }, select: ["id"], populate: { employee: { select: ["id"] } } });
     const have = new Set(existing.map((slip: any) => slip.employee?.id));
     let made = 0;
@@ -195,7 +195,7 @@ export default ({ strapi }: { strapi: any }) => ({
           number: await nextNumber(strapi, staff, "pay-slip", "PS"),
           month,
           employee: employee.documentId,
-          employeeName: employee.name,
+          employeeName: display(employee).name,
           employeeRole: employee.role ?? null,
           baseSalary: Number(employee.monthlySalary),
           ...sums,

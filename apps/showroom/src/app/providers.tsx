@@ -11,7 +11,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <AuthProvider apiUrl={API_URL}>
       <Gate>
         <Header />
-        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">{children}</main>
+        <main className="pb-24">{children}</main>
       </Gate>
     </AuthProvider>
   );
