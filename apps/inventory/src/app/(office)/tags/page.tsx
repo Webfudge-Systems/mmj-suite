@@ -15,9 +15,9 @@ export default function TagsPage({ searchParams }: { searchParams: Promise<{ rec
   const [template, setTemplate] = useState<TagTemplate>(() => {
     try {
       const saved = typeof window === "undefined" ? null : window.localStorage.getItem(TEMPLATE_KEY);
-      return saved && saved in TAG_TEMPLATES ? (saved as TagTemplate) : "dumbbell";
+      return saved && saved in TAG_TEMPLATES ? (saved as TagTemplate) : "tail";
     } catch {
-      return "dumbbell";
+      return "tail";
     }
   });
   const [error, setError] = useState<string | null>(null);
