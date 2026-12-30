@@ -11,6 +11,7 @@ Website and internal business software for **Mukund Maid Jewellers** — gold, d
 | POS & billing | `apps/pos` | `@mmj/pos` | 3002 |
 | CRM & loyalty | `apps/crm` | `@mmj/crm` | 3003 |
 | Showroom (salesperson tablets) | `apps/showroom` | `@mmj/showroom` | 3004 |
+| Daily Books (accounts, day book, salaries) | `apps/books` | `@mmj/books` | 3005 |
 | **API** (Strapi 5) | `apps/backend` | `backend` | 1337 |
 
 Shared packages: `@webfudge/ui`, `@webfudge/hooks`, `@webfudge/utils`, `@webfudge/config`, `@webfudge/auth`.
@@ -25,6 +26,7 @@ mmj-suite/
 │   ├── pos/          # Next.js counter sales and billing
 │   ├── crm/          # Next.js customers and loyalty
 │   ├── showroom/     # Next.js tablet app for salespeople
+│   ├── books/        # Next.js daily books: accounts, transactions, salaries
 │   └── backend/      # Strapi 5 API
 ├── packages/
 │   ├── ui/           # MMJ theme, fonts, components, app shell, rate board
@@ -57,7 +59,7 @@ On an empty database the backend creates the MMJ organization and branch **B1 Ra
 npm run dev:backend    # API on :1337, admin panel at /admin
 npm run dev            # every frontend (no backend)
 npm run dev:all        # frontends + backend
-npm run dev:inventory  # or :landing, :pos, :crm, :showroom
+npm run dev:inventory  # or :landing, :pos, :crm, :showroom, :books
 ```
 
 ### Build and test
